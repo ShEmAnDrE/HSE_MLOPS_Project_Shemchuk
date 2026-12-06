@@ -11,12 +11,14 @@
 ## Структура проекта
 
 - `README.md` — описание проекта и инструкции по запуску.
-- `requirements.txt` — зависимости Python для чтения данных и обучения.
+- `requirements.txt` — зависимости Python для ноутбуков, обучения и API.
 - `.gitignore` — правила для локального окружения, секретов, данных и артефактов.
 - `notebooks/01_training.ipynb` — обучение и оценка модели.
 - `notebooks/02_pipeline.ipynb` — обучение, сохранение и загрузка sklearn Pipeline.
 - `train.py` — пакетное обучение и сохранение пайплайна.
-- `Dockerfile.train` и `compose.yaml` — образ и сервис `train`.
+- `api.py` — FastAPI-приложение с `POST /predict`.
+- `Dockerfile.train` и `Dockerfile.api` — образы обучения и API.
+- `compose.yaml` — сервисы `train` и `api` с общим томом для модели.
 
 ## Запуск
 
@@ -73,7 +75,7 @@ PY
 Запустите Docker и задайте `AWS_ACCESS_KEY_ID` и `AWS_SECRET_ACCESS_KEY` в терминале по инструкции выше. Из корня репозитория запустите сервис `train`.
 
 ```bash
-docker compose up --build --exit-code-from train
+docker compose up --build --exit-code-from train train
 ```
 
 Скрипт загружает датасет из S3, обучает пайплайн, печатает MAE и RMSE для валидации и теста и сохраняет `/artifacts/model.pkl` в именованный volume `model_artifacts`. После успешного обучения контейнер завершается с кодом `0`. Для доступа к другому S3 можно задать `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_KEY` и `AWS_DEFAULT_REGION` перед запуском. По умолчанию используются настройки бакета курса.
@@ -83,3 +85,36 @@ docker compose up --build --exit-code-from train
 ```bash
 docker compose run --rm --no-deps train ls -lh /artifacts/model.pkl
 ```
+
+## Запуск обучения и API
+
+Убедитесь, что Docker запущен и ключи S3 заданы в терминале. Из корня репозитория выполните команду.
+
+```bash
+docker compose up --build
+```
+
+Compose запускает `api` после успешного завершения `train`. При старте API загружает модель из общего тома. Документация с формой для запроса доступна по адресу `http://127.0.0.1:8000/docs`.
+
+В другом терминале отправьте пример объявления.
+
+```bash
+curl -X POST http://127.0.0.1:8000/predict \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "latitude": 51.50,
+    "longitude": -0.12,
+    "accommodates": 2,
+    "bathrooms": 1,
+    "bedrooms": 1,
+    "beds": 1,
+    "minimum_nights": 2,
+    "neighbourhood_cleansed": "Westminster",
+    "property_type": "Entire rental unit",
+    "room_type": "Entire home/apt"
+  }'
+```
+
+В ответе `price_gbp` содержит прогноз цены за ночь в фунтах. Поля `bathrooms`, `bedrooms`, `beds` и `minimum_nights` можно пропустить или передать как `null`. Пайплайн заполнит пропуски медианами из обучающей выборки.
+
+Для остановки сервисов нажмите `Ctrl+C` и выполните `docker compose down`. Том с моделью сохранится.
