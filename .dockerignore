@@ -1,0 +1,5 @@
+*
+!.dockerignore
+!Dockerfile.train
+!requirements.txt
+!train.py
