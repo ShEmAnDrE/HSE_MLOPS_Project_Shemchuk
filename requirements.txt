@@ -1,2 +1,5 @@
 boto3==1.40.26
+numpy==2.0.2
 pandas==2.3.2
+scikit-learn==1.6.1
+ipykernel==6.30.1
